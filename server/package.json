@@ -1,0 +1,20 @@
+{
+  "name": "lms-microservices",
+  "version": "1.0.0",
+  "description": "LMS Microservices Architecture",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "install-all": "for /d %s in (*-service api-gateway) do @(cd %s && npm install && cd ..)",
+    "dev": "npm run start-all",
+    "start-all": "concurrently \"cd api-gateway && npm run dev\" \"cd auth-service && npm run dev\" \"cd user-service && npm run dev\" \"cd course-service && npm run dev\" \"cd content-service && npm run dev\" \"cd assessment-service && npm run dev\" \"cd report-service && npm run dev\"",
+    "stop-all": "taskkill /F /IM node.exe",
+    "status": "netstat -ano | findstr :100"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  }
+}
