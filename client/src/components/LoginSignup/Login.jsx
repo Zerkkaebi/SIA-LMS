@@ -135,6 +135,12 @@ export default function Login() {
             required
           />
 
+          <div style={styles.forgotPasswordContainer}>
+            <Link to="/forgot-password" style={styles.forgotLink}>
+              Forgot Password?
+            </Link>
+          </div>
+
           <button type="submit" style={styles.button} disabled={loading}>
             {loading ? "Please wait..." : "Login"}
           </button>
@@ -267,5 +273,16 @@ const styles = {
   googleIcon: {
     width: "20px",
     height: "20px",
+  },
+  forgotPasswordContainer: {
+    textAlign: "right",
+    marginTop: "4px",
+    marginBottom: "10px",
+  },
+  forgotLink: {
+    color: "#667eea",
+    textDecoration: "none",
+    fontSize: "13px",
+    fontWeight: "500",
   }
 };

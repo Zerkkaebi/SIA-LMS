@@ -21,9 +21,10 @@ router.get('/google', (req, res) => {
 });
 
 router.get('/google/callback', (req, res) => {
-  // Proxy the callback to auth service
+  // Proxy the callback to auth service and preserve query parameters
   const queryString = new URLSearchParams(req.query).toString();
-  res.redirect(`${AUTH_SERVICE}/api/auth/google/callback?${queryString}`);
+  const targetUrl = `${AUTH_SERVICE}/api/auth/google/callback${queryString ? `?${queryString}` : ''}`;
+  res.redirect(targetUrl);
 });
 
 router.post('/google/complete', (req, res) => proxyRequest(req, res, `${AUTH_SERVICE}/api/auth/google/complete`));

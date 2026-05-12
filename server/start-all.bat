@@ -1,4 +1,5 @@
 @echo off
+setlocal enabledelayedexpansion
 REM Start all LMS microservices on Windows
 echo Starting LMS Microservices...
 echo.
