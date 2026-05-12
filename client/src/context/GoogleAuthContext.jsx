@@ -17,6 +17,7 @@ export const useGoogleAuth = () => {
  */
 export const GoogleAuthProvider = ({ children }) => {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const gatewayUrl = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:1001';
 
   if (!clientId) {
     console.warn('⚠️ Google OAuth client ID not configured');
@@ -25,14 +26,25 @@ export const GoogleAuthProvider = ({ children }) => {
 
   /**
    * Handle Google Sign-In
-   * Redirects to Google OAuth (no popup)
+   * Initiates Google OAuth flow securely
    */
   const handleGoogleSignIn = () => {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:1001/api';
-    const googleAuthUrl = `${apiUrl}/auth/google`;
-    
-    // Redirect to Google OAuth in same window
-    window.location.href = googleAuthUrl;
+    try {
+      // Use gateway URL for OAuth redirect
+      // The gateway handles redirects properly with CORS
+      const googleAuthUrl = `${gatewayUrl}/api/auth/google`;
+      
+      console.log(`🔐 Initiating Google OAuth with URL: ${googleAuthUrl}`);
+      
+      // Store the current location to return after auth if needed
+      sessionStorage.setItem('preAuthLocation', window.location.href);
+      
+      // Redirect to Google OAuth in the top-level window
+      window.location.assign(googleAuthUrl);
+    } catch (error) {
+      console.error('❌ Error initiating Google Sign-In:', error);
+      alert('Failed to initiate Google Sign-In. Please try again.');
+    }
   };
 
   const value = {

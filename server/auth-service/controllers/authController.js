@@ -448,11 +448,14 @@ const findUserRoleByEmail = async (email) => {
 export const googleCallback = async (req, res) => {
   try {
     const user = req.user;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
 
     if (!user) {
-      // Redirect to frontend with error
-      return res.redirect(`${process.env.FRONTEND_URL}/login?error=auth_failed`);
+      console.error('❌ Google OAuth: User not authenticated');
+      return res.redirect(`${frontendUrl}/login?error=auth_failed`);
     }
+
+    console.log(`✅ Google OAuth user authenticated: ${user.email}`);
 
     // Check if this is a new user (needs to complete registration)
     if (user.isNewUser) {
@@ -516,16 +519,17 @@ export const googleCallback = async (req, res) => {
           userId: authUser.userId
         });
 
-        console.log(`🎯 Redirecting ${authUser.role} to dashboard`);
-        return res.redirect(`${process.env.FRONTEND_URL}/auth/callback?${params.toString()}`);
+        console.log(`🎯 Redirecting ${authUser.role} to callback handler`);
+        return res.redirect(`${frontendUrl}/auth/callback?${params.toString()}`);
       }
 
       // User not found in any collection - show error
       console.log(`❌ User not found in any collection: ${user.email}`);
-      return res.redirect(`${process.env.FRONTEND_URL}/auth/callback?error=user_not_found`);
+      return res.redirect(`${frontendUrl}/auth/callback?error=user_not_found`);
     }
 
     // Existing auth user - generate tokens
+    console.log(`✅ Existing user found: ${user.email}`);
     const accessToken = generateAccessToken(user.userId, user.email, user.role);
     const refreshToken = generateRefreshToken(user._id);
 
@@ -558,12 +562,13 @@ export const googleCallback = async (req, res) => {
       userId: user.userId
     });
 
-    console.log(`🎯 Existing user: Redirecting ${user.role} to dashboard`);
-    return res.redirect(`${process.env.FRONTEND_URL}/auth/callback?${params.toString()}`);
+    console.log(`🎯 Existing user: Redirecting ${user.role} to callback handler`);
+    return res.redirect(`${frontendUrl}/auth/callback?${params.toString()}`);
 
   } catch (error) {
-    console.error('Google callback error:', error);
-    return res.redirect(`${process.env.FRONTEND_URL}/login?error=server_error`);
+    console.error('❌ Google callback error:', error);
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    return res.redirect(`${frontendUrl}/login?error=server_error&details=${encodeURIComponent(error.message)}`);
   }
 };
 

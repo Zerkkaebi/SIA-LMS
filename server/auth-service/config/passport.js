@@ -4,12 +4,13 @@ import User from '../models/User.js';
 
 // Configure Passport Google OAuth Strategy
 export const configureGoogleAuth = () => {
+  const authServiceUrl = process.env.AUTH_SERVICE_URL || `http://localhost:${process.env.PORT || 1002}`;
   passport.use(
     new GoogleStrategy(
       {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:1002/api/auth/google/callback',
+        callbackURL: process.env.GOOGLE_CALLBACK_URL || `${authServiceUrl}/api/auth/google/callback`,
         passReqToCallback: true
       },
       async (req, accessToken, refreshToken, profile, done) => {

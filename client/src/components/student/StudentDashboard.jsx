@@ -14,7 +14,7 @@ export default function StudentDashboard() {
   // Get current page from URL
   const getCurrentPage = () => {
     const path = location.pathname.split('/').pop();
-    if (['dashboard', 'courses', 'activities', 'grades', 'attendance', 'profile', 'payment'].includes(path)) {
+    if (['dashboard', 'courses', 'activities', 'grades', 'attendance', 'profile'].includes(path)) {
       return path;
     }
     return 'dashboard';
@@ -1925,8 +1925,7 @@ export default function StudentDashboard() {
     activities: 'Activities',
     grades: 'Grades',
     attendance: 'My Attendance',
-    profile: 'Profile',
-    payment: 'Payment'
+    profile: 'Profile'
   };
 
   return (
@@ -1996,14 +1995,6 @@ export default function StudentDashboard() {
           </li>
           <li>
             <button 
-              onClick={() => navigateToPage('payment')}
-              className={page === 'payment' ? 'active' : ''}
-            >
-              💳 Payment
-            </button>
-          </li>
-          <li>
-            <button 
               onClick={() => navigateToPage('profile')}
               className={page === 'profile' ? 'active' : ''}
             >
@@ -2033,7 +2024,6 @@ export default function StudentDashboard() {
         {page === "activities" && renderActivities()}
         {page === "grades" && renderGrades()}
         {page === "attendance" && renderAttendance()}
-        {page === "payment" && renderPayment()}
         {page === "profile" && renderProfile()}
       </main>
       

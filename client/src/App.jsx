@@ -18,6 +18,8 @@ import StudentDashboard from "./components/student/StudentDashboard.jsx";
 
 import Login from "./components/LoginSignup/Login.jsx";
 import Signup from "./components/LoginSignup/Signup.jsx";
+import ForgotPassword from "./components/LoginSignup/ForgotPassword.jsx";
+import ResetPassword from "./components/LoginSignup/ResetPassword.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import GoogleAuthCallback from "./components/GoogleAuthCallback.jsx";
 import Modal from "./components/Modal/Modal.jsx";
@@ -72,7 +74,6 @@ function AdminLayout() {
       courses: 'Manage Courses & Enrollment',
       contents: 'Contents',
       reports: 'Monitor Reports',
-      payments: 'Payment Transactions',
       logs: 'Activity Logs',
       profile: 'Profile'
     };
@@ -107,9 +108,8 @@ function AdminLayout() {
           <li><button className={currentPage === "dashboard" ? "active" : ""} onClick={() => navigate("/admin/dashboard")}>📊 Dashboard</button></li>
           <li><button className={currentPage === "accounts" ? "active" : ""} onClick={() => navigate("/admin/accounts")}>👥 Manage Accounts</button></li>
           <li><button className={currentPage === "courses" ? "active" : ""} onClick={() => navigate("/admin/courses")}>📚 Manage Courses & Enrollment</button></li>
-          <li><button className={currentPage === "contents" ? "active" : ""} onClick={() => navigate("/admin/contents")}>📢 Contents</button></li>
           <li><button className={currentPage === "reports" ? "active" : ""} onClick={() => navigate("/admin/reports")}>📈 Monitor Reports</button></li>
-          <li><button className={currentPage === "payments" ? "active" : ""} onClick={() => navigate("/admin/payments")}>💳 Payment Transactions</button></li>
+          <li><button className={currentPage === "contents" ? "active" : ""} onClick={() => navigate("/admin/contents")}>📢 Contents</button></li>
           <li><button className={currentPage === "logs" ? "active" : ""} onClick={() => navigate("/admin/logs")}>📋 Activity Logs</button></li>
           <li><button className={currentPage === "profile" ? "active" : ""} onClick={() => navigate("/admin/profile")}>👤 Profile</button></li>
           <li><button className="logout-btn" onClick={handleLogout}>🚪 Logout</button></li>
@@ -148,7 +148,6 @@ export default function App() {
           <Route path="courses" element={<CoursesPage />} />
           <Route path="contents" element={<ContentsPage />} />
           <Route path="reports" element={<ReportsPage />} />
-          <Route path="payments" element={<PaymentsPage />} />
           <Route path="logs" element={<ActivityLogsPage />} />
           <Route path="profile" element={<AdminProfilePage />} />
         </Route>
@@ -178,6 +177,12 @@ export default function App() {
 
         {/* Signup Page - Public */}
         <Route path="/signup" element={<Signup />} />
+
+        {/* Forgot Password - Public */}
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+
+        {/* Reset Password - Public */}
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Google OAuth Callback - Public */}
         <Route path="/auth/callback" element={<GoogleAuthCallback />} />

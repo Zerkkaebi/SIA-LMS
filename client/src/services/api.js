@@ -1,5 +1,16 @@
 // API Configuration
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:1001/api';
+const rawApiUrl = import.meta.env.VITE_API_URL;
+const gatewayUrl = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:1001';
+
+// If the configured API URL points to the same origin as the frontend dev server,
+// it is usually a mistaken value (e.g. http://localhost:5173/api) and should fall
+// back to the gateway URL.
+const isLikelyFrontendUrl = typeof window !== 'undefined' && rawApiUrl && rawApiUrl.startsWith(window.location.origin);
+const API_BASE_URL = rawApiUrl && !isLikelyFrontendUrl ? rawApiUrl : `${gatewayUrl}/api`;
+
+if (typeof window !== 'undefined' && isLikelyFrontendUrl) {
+  console.warn(`⚠️ Detected VITE_API_URL pointing to the frontend origin (${window.location.origin}). Falling back to VITE_GATEWAY_URL: ${gatewayUrl}/api`);
+}
 
 // API Service
 class APIService {
@@ -46,31 +57,61 @@ class APIService {
     };
 
     try {
+      console.log(`📡 API Request: ${options.method || 'GET'} ${url}`);
       const response = await fetch(url, config);
       
       // Check if response is ok first
       if (!response.ok) {
         let errorMessage = 'Request failed';
+        let errorCode = response.status;
+        
         try {
           const errorData = await response.json();
           errorMessage = errorData.message || errorMessage;
         } catch (e) {
           // If JSON parse fails, use status text
-          errorMessage = response.statusText || errorMessage;
+          errorMessage = response.statusText || `HTTP ${errorCode}`;
         }
+        
+        // Provide more detailed error messages
+        if (errorCode === 404) {
+          errorMessage = `API endpoint not found: ${endpoint}`;
+        } else if (errorCode === 403) {
+          errorMessage = 'Access denied. Please login again.';
+        } else if (errorCode === 401) {
+          errorMessage = 'Unauthorized. Please login.';
+          // Clear tokens if unauthorized
+          this.clearToken();
+        } else if (errorCode === 500) {
+          errorMessage = 'Server error. Please try again later.';
+        }
+        
+        console.error(`❌ API Error (${errorCode}): ${errorMessage}`);
         throw new Error(errorMessage);
       }
 
       // Try to parse JSON response
       try {
         const data = await response.json();
+        console.log(`✅ API Response: ${options.method || 'GET'} ${endpoint} - Success`);
         return data;
       } catch (error) {
         console.error('Failed to parse JSON response:', error);
         throw new Error('Invalid response format from server');
       }
     } catch (error) {
-      console.error('API Error:', error);
+      // Enhance error message for network errors
+      if (error instanceof TypeError && error.message === 'Failed to fetch') {
+        console.error('❌ Network Error: Unable to reach API server');
+        console.error(`📍 Attempted URL: ${url}`);
+        console.error('💡 Check if:');
+        console.error('  1. Backend server is running');
+        console.error('  2. API Gateway is running on the correct port');
+        console.error('  3. CORS is properly configured');
+        throw new Error(`Cannot connect to API server. Is the backend running at ${this.baseURL}?`);
+      }
+      
+      console.error('❌ API Error:', error);
       throw error;
     }
   }
@@ -136,6 +177,14 @@ class APIService {
 
   async changePassword(currentPassword, newPassword) {
     return this.post('/auth/change-password', { currentPassword, newPassword });
+  }
+
+  async forgotPassword(email) {
+    return this.post('/auth/forgot-password', { email });
+  }
+
+  async resetPassword(token, newPassword) {
+    return this.post('/auth/reset-password', { token, newPassword });
   }
 
   // ==================== USER API ====================
