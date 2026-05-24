@@ -1,5 +1,45 @@
 const emailService = require('../services/emailService');
 
+// Send general email
+exports.sendEmail = async (req, res) => {
+  try {
+    const { to, subject, html } = req.body;
+
+    // Validate required fields
+    if (!to || !subject || !html) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: to, subject, html'
+      });
+    }
+
+    const { createGmailTransporter } = require('../config/gmail');
+    const transporter = createGmailTransporter();
+
+    const mailOptions = {
+      from: `"LMS" <${process.env.GMAIL_USER}>`,
+      to,
+      subject,
+      html
+    };
+
+    await transporter.sendMail(mailOptions);
+
+    res.status(200).json({
+      success: true,
+      message: 'Email sent successfully'
+    });
+
+  } catch (error) {
+    console.error('Error sending email:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to send email',
+      error: error.message
+    });
+  }
+};
+
 // Send new activity notification
 exports.sendNewActivityNotification = async (req, res) => {
   try {

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation, Outlet } from "react-router-dom";
 
 import InstructorsPage from "./components/instructor/InstructorsDashboard.jsx";
+import StatusIndicator from "./components/common/StatusIndicator.jsx";
 import "./components/admin/admin.css";
 
 import DashboardPage from "./components/admin/AdminDashboard.jsx";
@@ -117,8 +118,11 @@ function AdminLayout() {
       </aside>
 
       <main className="content">
-        <div className="topbar">
-          <h1>{getPageTitle()}</h1>
+        <div className="topbar" style={{display: 'flex', alignItems: 'center', gap: 12}}>
+          <h1 style={{margin:0}}>{getPageTitle()}</h1>
+          <div style={{marginLeft: 'auto'}}>
+            <StatusIndicator />
+          </div>
         </div>
 
         <Outlet />

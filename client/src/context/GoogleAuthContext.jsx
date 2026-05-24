@@ -31,16 +31,33 @@ export const GoogleAuthProvider = ({ children }) => {
   const handleGoogleSignIn = () => {
     try {
       // Use gateway URL for OAuth redirect
-      // The gateway handles redirects properly with CORS
       const googleAuthUrl = `${gatewayUrl}/api/auth/google`;
-      
+      const inFrame = window.self !== window.top;
+
       console.log(`🔐 Initiating Google OAuth with URL: ${googleAuthUrl}`);
-      
-      // Store the current location to return after auth if needed
+      console.log(`🌐 In frame: ${inFrame}`);
+      console.log(`📍 Current location: ${window.location.href}`);
+
       sessionStorage.setItem('preAuthLocation', window.location.href);
-      
-      // Redirect to Google OAuth in the top-level window
-      window.location.assign(googleAuthUrl);
+
+      if (inFrame) {
+        try {
+          window.top.location.href = googleAuthUrl;
+          return;
+        } catch (frameError) {
+          console.warn('⚠️ Cannot navigate top window from inside frame:', frameError);
+        }
+
+        const newWindow = window.open(googleAuthUrl, '_blank');
+        if (newWindow) {
+          newWindow.focus();
+          return;
+        }
+
+        alert('Please allow popups for Google sign-in or open the app in a regular browser tab.');
+      }
+
+      window.location.href = googleAuthUrl;
     } catch (error) {
       console.error('❌ Error initiating Google Sign-In:', error);
       alert('Failed to initiate Google Sign-In. Please try again.');

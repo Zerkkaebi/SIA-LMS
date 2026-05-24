@@ -1,28 +1,22 @@
-import nodemailer from 'nodemailer';
+import axios from 'axios';
 
-const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST,
-  port: process.env.EMAIL_PORT,
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD
-  }
-});
+const EMAIL_SERVICE_URL = process.env.EMAIL_SERVICE_URL || 'http://localhost:1008';
 
 export const sendEmail = async ({ to, subject, html }) => {
   try {
-    const mailOptions = {
-      from: process.env.EMAIL_FROM,
+    const response = await axios.post(`${EMAIL_SERVICE_URL}/api/email/send`, {
       to,
       subject,
       html
-    };
+    });
 
-    await transporter.sendMail(mailOptions);
-    console.log('Email sent successfully');
+    if (response.data.success) {
+      console.log('Email sent successfully via email service');
+    } else {
+      throw new Error(response.data.message || 'Failed to send email');
+    }
   } catch (error) {
-    console.error('Email sending error:', error);
+    console.error('Email sending error:', error.response?.data || error.message);
     throw new Error('Failed to send email');
   }
 };

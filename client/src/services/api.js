@@ -2,6 +2,14 @@
 const rawApiUrl = import.meta.env.VITE_API_URL;
 const gatewayUrl = import.meta.env.VITE_GATEWAY_URL || 'http://localhost:1001';
 
+// Retry configuration: can be set via Vite env vars
+const rawMaxRetries = import.meta.env.VITE_API_MAX_RETRIES;
+const rawRetryBaseMs = import.meta.env.VITE_API_RETRY_BASE_MS;
+const DEFAULT_MAX_RETRIES = 3;
+const DEFAULT_RETRY_BASE_MS = 500;
+const MAX_RETRIES = Number.isFinite(Number(rawMaxRetries)) ? Number(rawMaxRetries) : DEFAULT_MAX_RETRIES;
+const RETRY_BASE_MS = Number.isFinite(Number(rawRetryBaseMs)) ? Number(rawRetryBaseMs) : DEFAULT_RETRY_BASE_MS;
+
 // If the configured API URL points to the same origin as the frontend dev server,
 // it is usually a mistaken value (e.g. http://localhost:5173/api) and should fall
 // back to the gateway URL.
@@ -12,11 +20,19 @@ if (typeof window !== 'undefined' && isLikelyFrontendUrl) {
   console.warn(`⚠️ Detected VITE_API_URL pointing to the frontend origin (${window.location.origin}). Falling back to VITE_GATEWAY_URL: ${gatewayUrl}/api`);
 }
 
+import { setStatus, setBaseURL } from './apiStatus';
+
 // API Service
 class APIService {
   constructor() {
     this.baseURL = API_BASE_URL;
     this.token = localStorage.getItem('token');
+    // Log effective API base URL to help debug connection issues
+    if (typeof window !== 'undefined') {
+      console.info(`🔧 Effective API baseURL: ${this.baseURL}`);
+    }
+    // publish baseURL to subscribers (safe-guarded)
+    try { setBaseURL(this.baseURL); } catch (e) {}
   }
 
   // Set authorization token
@@ -45,7 +61,7 @@ class APIService {
     return headers;
   }
 
-  // Generic request handler
+  // Generic request handler with retry/backoff for transient network errors
   async request(endpoint, options = {}) {
     const url = `${this.baseURL}${endpoint}`;
     const config = {
@@ -56,64 +72,83 @@ class APIService {
       },
     };
 
-    try {
-      console.log(`📡 API Request: ${options.method || 'GET'} ${url}`);
-      const response = await fetch(url, config);
-      
-      // Check if response is ok first
-      if (!response.ok) {
-        let errorMessage = 'Request failed';
-        let errorCode = response.status;
-        
-        try {
-          const errorData = await response.json();
-          errorMessage = errorData.message || errorMessage;
-        } catch (e) {
-          // If JSON parse fails, use status text
-          errorMessage = response.statusText || `HTTP ${errorCode}`;
-        }
-        
-        // Provide more detailed error messages
-        if (errorCode === 404) {
-          errorMessage = `API endpoint not found: ${endpoint}`;
-        } else if (errorCode === 403) {
-          errorMessage = 'Access denied. Please login again.';
-        } else if (errorCode === 401) {
-          errorMessage = 'Unauthorized. Please login.';
-          // Clear tokens if unauthorized
-          this.clearToken();
-        } else if (errorCode === 500) {
-          errorMessage = 'Server error. Please try again later.';
-        }
-        
-        console.error(`❌ API Error (${errorCode}): ${errorMessage}`);
-        throw new Error(errorMessage);
-      }
+    const method = (config.method || 'GET').toUpperCase();
+    const maxRetries = MAX_RETRIES;
+    const shouldRetryMethod = ['GET', 'HEAD', 'OPTIONS'].includes(method);
 
-      // Try to parse JSON response
+    let attempt = 0;
+    let lastError = null;
+
+    while (attempt < maxRetries) {
+      attempt += 1;
       try {
-        const data = await response.json();
-        console.log(`✅ API Response: ${options.method || 'GET'} ${endpoint} - Success`);
-        return data;
+        console.log(`📡 API Request: ${method} ${url} (attempt ${attempt})`);
+        try { setStatus('connecting'); } catch (e) {}
+        const response = await fetch(url, config);
+
+        // HTTP error handling (do not retry on HTTP errors)
+        if (!response.ok) {
+          let errorMessage = 'Request failed';
+          const errorCode = response.status;
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorMessage;
+          } catch (e) {
+            errorMessage = response.statusText || `HTTP ${errorCode}`;
+          }
+
+          if (errorCode === 404) errorMessage = `API endpoint not found: ${endpoint}`;
+          else if (errorCode === 403) errorMessage = 'Access denied. Please login again.';
+          else if (errorCode === 401) { errorMessage = 'Unauthorized. Please login.'; this.clearToken(); }
+          else if (errorCode === 500) errorMessage = 'Server error. Please try again later.';
+
+          console.error(`❌ API Error (${errorCode}): ${errorMessage}`);
+          try { setStatus('connected'); } catch (e) {}
+          throw new Error(errorMessage);
+        }
+
+        // parse JSON
+        try {
+          const data = await response.json();
+          console.log(`✅ API Response: ${method} ${endpoint} - Success`);
+          try { setStatus('connected'); } catch (e) {}
+          return data;
+        } catch (err) {
+          console.error('Failed to parse JSON response:', err);
+          try { setStatus('connected'); } catch (e) {}
+          throw new Error('Invalid response format from server');
+        }
       } catch (error) {
-        console.error('Failed to parse JSON response:', error);
-        throw new Error('Invalid response format from server');
+        lastError = error;
+        const msg = error && error.message ? error.message : '';
+        const isNetworkError = error instanceof TypeError && /Failed to fetch|NetworkError|Network request failed|Failed to execute 'fetch'/i.test(msg);
+
+        if (isNetworkError && shouldRetryMethod && attempt < maxRetries) {
+          const backoff = RETRY_BASE_MS * Math.pow(2, attempt - 1);
+          console.warn(`⚠️ Network error, retrying in ${backoff}ms (attempt ${attempt} of ${maxRetries})`);
+          await new Promise(r => setTimeout(r, backoff));
+          continue;
+        }
+
+        if (isNetworkError) {
+          console.error('❌ Network Error: Unable to reach API server');
+          console.error(`📍 Attempted URL: ${url}`);
+          console.error('💡 Check if:');
+          console.error('  1. Backend server (or API Gateway) is running');
+          console.error('  2. The gateway is listening on the configured port');
+          console.error('  3. CORS is properly configured on the backend');
+          console.error(`🔎 Env: VITE_API_URL=${rawApiUrl} VITE_GATEWAY_URL=${gatewayUrl}`);
+          try { setStatus('disconnected'); } catch (e) {}
+          throw new Error(`Cannot connect to API server. Is the backend running at ${this.baseURL}? Check VITE_API_URL and VITE_GATEWAY_URL.`);
+        }
+
+        console.error('❌ API Error:', error);
+        try { setStatus('connected'); } catch (e) {}
+        throw error;
       }
-    } catch (error) {
-      // Enhance error message for network errors
-      if (error instanceof TypeError && error.message === 'Failed to fetch') {
-        console.error('❌ Network Error: Unable to reach API server');
-        console.error(`📍 Attempted URL: ${url}`);
-        console.error('💡 Check if:');
-        console.error('  1. Backend server is running');
-        console.error('  2. API Gateway is running on the correct port');
-        console.error('  3. CORS is properly configured');
-        throw new Error(`Cannot connect to API server. Is the backend running at ${this.baseURL}?`);
-      }
-      
-      console.error('❌ API Error:', error);
-      throw error;
     }
+
+    throw lastError || new Error('Unknown API error');
   }
 
   // GET request
